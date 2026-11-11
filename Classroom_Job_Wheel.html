@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<title>Classroom Job Wheel</title>
+<style>
+  body {
+    margin:0;
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: linear-gradient(#e7f0e2,#cfe0cc);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:12px 12px 40px;
+  }
+  h1 { font-size:20px; color:#2d4a2d; margin:0 0 2px; }
+  .subtitle { color:#3d5a3d; margin-bottom:4px; font-size:13px; text-align:center; max-width:640px; }
+  #syncStatus { font-size:12px; color:#6b8a6b; margin-bottom:14px; min-height:16px; }
+  #syncStatus.saving { color:#c98a2c; }
+  #syncStatus.error { color:#c0392b; }
+  .main-row {
+    display:flex;
+    gap:28px;
+    align-items:flex-start;
+    justify-content:center;
+    flex-wrap:wrap;
+    width:100%;
+  }
+  #wheelWrap { position:relative; width:min(600px,80vw); height:min(600px,80vw); touch-action:none; flex-shrink:0; }
+  svg { width:100%; height:100%; cursor:grab; display:block; }
+  svg:active { cursor:grabbing; }
+  .controls { display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; justify-content:center; }
+  button {
+    background:#2d5f2d; color:white; border:none; padding:10px 16px;
+    border-radius:8px; font-size:14px; cursor:pointer; transition:background .15s;
+  }
+  button:hover { background:#1f4d2b; }
+  button.secondary { background:#c98a2c; }
+  button.secondary:hover { background:#a86f1e; }
+  button.reset { background:#6b6b6b; }
+  button.reset:hover { background:#525252; }
+  .hint { font-size:12px; color:#4a5f4a; margin-top:14px; text-align:center; max-width:640px; }
+  text { font-family:'Segoe UI',Tahoma,sans-serif; user-select:none; }
+
+  #namePanel {
+    width:260px;
+    max-width:90vw;
+    background:#ffffffcc;
+    border:2px solid #2d5f2d;
+    border-radius:12px;
+    padding:16px;
+    box-sizing:border-box;
+  }
+  #namePanel h2 { font-size:15px; color:#2d4a2d; margin:0 0 6px; }
+  #namesInput {
+    width:100%;
+    height:540px;
+    box-sizing:border-box;
+    padding:8px;
+    font-size:13px;
+    line-height:1.4;
+    border:1px solid #9ab89a;
+    border-radius:6px;
+    resize:vertical;
+    font-family:'Consolas','Courier New',monospace;
+  }
+  #nameList {
+    margin-top:14px;
+    border-top:1px solid #cde0cd;
+    padding-top:10px;
+  }
+  #nameList div {
+    font-size:13px;
+    color:#2d4a2d;
+    padding:3px 0;
+    border-bottom:1px dashed #dbe9db;
+  }
+  #nameList span.num {
+    display:inline-block;
+    width:22px;
+    font-weight:bold;
+    color:#c98a2c;
+  }
+  .inlineEditBox {
+    position:absolute;
+    box-sizing:border-box;
+    border:2px solid #2d5f2d;
+    border-radius:4px;
+    background:#ffffff;
+    font-family:'Segoe UI',Tahoma,sans-serif;
+    text-align:center;
+    padding:2px 4px;
+    z-index:50;
+    outline:none;
+  }
+  #loadOverlay {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:#ffffffaa; border-radius:12px; font-size:14px; color:#2d4a2d; z-index:10;
+  }
+</style>
+</head>
+<body>
+
+<h1>Classroom Job Wheel</h1>
+<div class="subtitle">Drag the outer number ring or the inner job ring to spin them independently. Click any label to edit it directly. Paste your roster on the left to match names to numbers.</div>
+<div id="syncStatus" class="error">Auto-sync unavailable in this copy — use "Save to File" below to keep changes</div>
+
+<div class="main-row">
+  <div id="namePanel">
+    <h2>Student Names</h2>
+    <textarea id="namesInput" placeholder="Alex
+Bailey
+Casey
+..." style="height: 15px;"></textarea>
+    <div id="nameList"><div><span class="num">1.</span> Leia</div><div><span class="num">2.</span> Miles</div><div><span class="num">3.</span> Logan</div><div><span class="num">4.</span> Jeremiah</div><div><span class="num">5.</span> Lauren</div><div><span class="num">6.</span> Jaxyn</div><div><span class="num">7.</span> Elethea</div><div><span class="num">8.</span> Kiffy</div><div><span class="num">9.</span> Nikki</div><div><span class="num">10.</span> Ray</div><div><span class="num">11.</span> Jackson</div><div><span class="num">12.</span> Elise</div><div><span class="num">13.</span> Addie</div><div><span class="num">14.</span> Orion</div><div><span class="num">15.</span> Isla</div><div><span class="num">16.</span> Finn</div><div><span class="num">17.</span> Paige</div><div><span class="num">18.</span> Cavan</div><div><span class="num">19.</span> Ben</div><div><span class="num">20.</span> Adaline</div><div><span class="num">21.</span> Oliver</div><div><span class="num">22.</span> Evangeline</div><div><span class="num">23.</span> Emma</div><div><span class="num">24.</span> Brooklyn</div></div>
+  </div>
+
+  <div>
+    <div id="wheelWrap">
+      <svg id="wheel" viewBox="0 0 700 700"><g id="inner" data-rotation="0" transform="rotate(0 350 350)"><path d="M 350 80 A 270 270 0 0 1 419.8811421776806 89.20002690195156 L 378.47009496127725 243.7481591082025 A 110 110 0 0 0 350 240 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="366.4463002197265" y="225.0779474668999" data-mid="7.5" data-lx="374.7999765218098" data-ly="161.62547633897603" data-radial="1" data-index="0" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(-82.5 366.4463002197265 225.0779474668999)" text-anchor="start">Broom Gr</text><path d="M 419.8811421776806 89.20002690195156 A 270 270 0 0 1 485 116.17314097820156 L 405 254.73720558371173 A 110 110 0 0 0 378.47009496127725 243.7481591082025 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="398.21811247800133" y="233.59117890357788" data-mid="22.5" data-lx="422.70985214936707" data-ly="174.46288882285552" data-radial="1" data-index="1" dominant-baseline="middle" font-size="16" fill="#333" style="cursor: pointer;" transform="rotate(-67.5 398.21811247800133 233.59117890357788)" text-anchor="start">Dustpan</text><path d="M 485 116.17314097820156 A 270 270 0 0 1 540.9188309203678 159.08116907963216 L 427.78174593052023 272.21825406947977 A 110 110 0 0 0 405 254.73720558371173 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="426.70394005509877" y="250.03747912330437" data-mid="37.5" data-lx="465.66467151165693" data-ly="199.26286534466533" data-radial="1" data-index="2" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(-52.5 426.70394005509877 250.03747912330437)" text-anchor="start">Desk Wipe</text><path d="M 540.9188309203678 159.08116907963216 A 270 270 0 0 1 583.8268590217984 214.99999999999997 L 445.2627944162882 295 A 110 110 0 0 0 427.78174593052023 272.21825406947977 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="449.96252087669563" y="273.29605994490123" data-mid="52.5" data-lx="500.73713465533467" data-ly="234.33532848834307" data-radial="1" data-index="3" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(-37.5 449.96252087669563 273.29605994490123)" text-anchor="start">Pencils</text><path d="M 583.8268590217984 214.99999999999997 A 270 270 0 0 1 610.7999730980484 280.1188578223194 L 456.25184089179754 321.52990503872275 A 110 110 0 0 0 445.2627944162882 295 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="466.4088210964221" y="301.78188752199867" data-mid="67.5" data-lx="525.5371111771444" data-ly="277.29014785063293" data-radial="1" data-index="4" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(-22.5 466.4088210964221 301.78188752199867)" text-anchor="start">Dustpan</text><path d="M 610.7999730980484 280.1188578223194 A 270 270 0 0 1 620 350 L 460 350 A 110 110 0 0 0 456.25184089179754 321.52990503872275 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="474.9220525331001" y="333.55369978027346" data-mid="82.5" data-lx="538.374523661024" data-ly="325.2000234781902" data-radial="1" data-index="5" dominant-baseline="middle" font-size="16" fill="#333" style="cursor: pointer;" transform="rotate(-7.5 474.9220525331001 333.55369978027346)" text-anchor="start">Desk Wipe</text><path d="M 620 350 A 270 270 0 0 1 610.7999730980484 419.88114217768066 L 456.25184089179754 378.4700949612773 A 110 110 0 0 0 460 350 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="474.9220525331001" y="366.4463002197265" data-mid="97.5" data-lx="538.374523661024" data-ly="374.79997652180975" data-radial="1" data-index="6" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(7.5 474.9220525331001 366.4463002197265)" text-anchor="start">Bookshelves</text><path d="M 610.7999730980484 419.88114217768066 A 270 270 0 0 1 583.8268590217984 484.99999999999994 L 445.2627944162883 405 A 110 110 0 0 0 456.25184089179754 378.4700949612773 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="466.4088210964221" y="398.21811247800133" data-mid="112.5" data-lx="525.5371111771444" data-ly="422.70985214936707" data-radial="1" data-index="7" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(22.5 466.4088210964221 398.21811247800133)" text-anchor="start">Desk Wipe</text><path d="M 583.8268590217984 484.99999999999994 A 270 270 0 0 1 540.9188309203678 540.9188309203678 L 427.78174593052023 427.78174593052023 A 110 110 0 0 0 445.2627944162883 405 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="449.96252087669563" y="426.70394005509877" data-mid="127.5" data-lx="500.73713465533467" data-ly="465.66467151165693" data-radial="1" data-index="8" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(37.5 449.96252087669563 426.70394005509877)" text-anchor="start">Dustpan</text><path d="M 540.9188309203678 540.9188309203678 A 270 270 0 0 1 485 583.8268590217984 L 405 445.2627944162883 A 110 110 0 0 0 427.78174593052023 427.78174593052023 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="426.70394005509877" y="449.96252087669563" data-mid="142.5" data-lx="465.6646715116569" data-ly="500.73713465533467" data-radial="1" data-index="9" dominant-baseline="middle" font-size="16" fill="#333" style="cursor: pointer;" transform="rotate(52.5 426.70394005509877 449.96252087669563)" text-anchor="start">Desk Wipe</text><path d="M 485 583.8268590217984 A 270 270 0 0 1 419.88114217768066 610.7999730980484 L 378.4700949612773 456.2518408917975 A 110 110 0 0 0 405 445.2627944162883 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="398.21811247800133" y="466.4088210964221" data-mid="157.5" data-lx="422.70985214936707" data-ly="525.5371111771444" data-radial="1" data-index="10" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(67.5 398.21811247800133 466.4088210964221)" text-anchor="start">Broom Blk</text><path d="M 419.88114217768066 610.7999730980484 A 270 270 0 0 1 350.00000000000006 620 L 350 460 A 110 110 0 0 0 378.4700949612773 456.2518408917975 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="366.4463002197265" y="474.9220525331001" data-mid="172.5" data-lx="374.7999765218098" data-ly="538.374523661024" data-radial="1" data-index="11" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(82.5 366.4463002197265 474.9220525331001)" text-anchor="start">Trash Cans</text><path d="M 350.00000000000006 620 A 270 270 0 0 1 280.1188578223195 610.7999730980484 L 321.52990503872275 456.25184089179754 A 110 110 0 0 0 350 460 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="316.846347176107" y="601.8269947889479" data-mid="187.5" data-lx="325.20002347819025" data-ly="538.374523661024" data-radial="1" data-index="12" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(277.5 316.846347176107 601.8269947889479)" text-anchor="start">Vacuum</text><path d="M 280.1188578223195 610.7999730980484 A 270 270 0 0 1 214.99999999999997 583.8268590217984 L 295 445.2627944162882 A 110 110 0 0 0 321.52990503872275 456.25184089179754 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="252.79840817926734" y="584.6654012578668" data-mid="202.5" data-lx="277.29014785063305" data-ly="525.5371111771445" data-radial="1" data-index="13" dominant-baseline="middle" font-size="16" fill="#333" style="cursor: pointer;" transform="rotate(292.5 252.79840817926734 584.6654012578668)" text-anchor="start">Desk Wipe</text><path d="M 214.99999999999997 583.8268590217984 A 270 270 0 0 1 159.0811690796322 540.9188309203679 L 272.21825406947977 427.78174593052023 A 110 110 0 0 0 295 445.2627944162882 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="195.37459703178496" y="551.5117484339737" data-mid="217.5" data-lx="234.33532848834307" data-ly="500.73713465533467" data-radial="1" data-index="14" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(307.5 195.37459703178496 551.5117484339737)" text-anchor="start">Bookshelves</text><path d="M 159.0811690796322 540.9188309203679 A 270 270 0 0 1 116.17314097820164 485.0000000000001 L 254.73720558371178 405.00000000000006 A 110 110 0 0 0 272.21825406947977 427.78174593052023 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="148.48825156602632" y="504.6254029682151" data-mid="232.5" data-lx="199.26286534466536" data-ly="465.66467151165693" data-radial="1" data-index="15" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(322.5 148.48825156602632 504.6254029682151)" text-anchor="start">Broom Blk</text><path d="M 116.17314097820164 485.0000000000001 A 270 270 0 0 1 89.20002690195156 419.88114217768054 L 243.7481591082025 378.47009496127725 A 110 110 0 0 0 254.73720558371178 405.00000000000006 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="115.33459874213315" y="447.20159182073274" data-mid="247.5" data-lx="174.4628888228555" data-ly="422.709852149367" data-radial="1" data-index="16" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(337.5 115.33459874213315 447.20159182073274)" text-anchor="start">Bookshelves</text><path d="M 89.20002690195156 419.88114217768054 A 270 270 0 0 1 80 350.00000000000006 L 240 350 A 110 110 0 0 0 243.7481591082025 378.47009496127725 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="98.17300521105216" y="383.15365282389314" data-mid="262.5" data-lx="161.62547633897603" data-ly="374.7999765218098" data-radial="1" data-index="17" dominant-baseline="middle" font-size="16" fill="#333" style="cursor: pointer;" transform="rotate(352.5 98.17300521105216 383.15365282389314)" text-anchor="start">Broom Red</text><path d="M 80 350.00000000000006 A 270 270 0 0 1 89.20002690195156 280.1188578223193 L 243.74815910820251 321.5299050387227 A 110 110 0 0 0 240 350 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="98.17300521105216" y="316.84634717610675" data-mid="277.5" data-lx="161.62547633897603" data-ly="325.2000234781901" data-radial="1" data-index="18" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(367.5 98.17300521105216 316.84634717610675)" text-anchor="start">Line Leader/Mop/Sub</text><path d="M 89.20002690195156 280.1188578223193 A 270 270 0 0 1 116.17314097820159 214.99999999999997 L 254.73720558371176 295 A 110 110 0 0 0 243.74815910820251 321.5299050387227 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="115.33459874213321" y="252.79840817926714" data-mid="292.5" data-lx="174.46288882285555" data-ly="277.29014785063293" data-radial="1" data-index="19" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(382.5 115.33459874213321 252.79840817926714)" text-anchor="start">Dustpan</text><path d="M 116.17314097820159 214.99999999999997 A 270 270 0 0 1 159.08116907963213 159.08116907963222 L 272.21825406947977 272.2182540694798 A 110 110 0 0 0 254.73720558371176 295 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="148.48825156602626" y="195.374597031785" data-mid="307.5" data-lx="199.26286534466533" data-ly="234.3353284883431" data-radial="1" data-index="20" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(397.5 148.48825156602626 195.374597031785)" text-anchor="start">Chromebooks</text><path d="M 159.08116907963213 159.08116907963222 A 270 270 0 0 1 214.9999999999999 116.17314097820164 L 294.99999999999994 254.73720558371178 A 110 110 0 0 0 272.21825406947977 272.2182540694798 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="195.3745970317849" y="148.48825156602632" data-mid="322.5" data-lx="234.33532848834304" data-ly="199.26286534466536" data-radial="1" data-index="21" dominant-baseline="middle" font-size="16" fill="#333" style="cursor: pointer;" transform="rotate(412.5 195.3745970317849 148.48825156602632)" text-anchor="start">Line Leader/Sub</text><path d="M 214.9999999999999 116.17314097820164 A 270 270 0 0 1 280.1188578223194 89.20002690195156 L 321.52990503872275 243.7481591082025 A 110 110 0 0 0 294.99999999999994 254.73720558371178 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="252.79840817926726" y="115.33459874213315" data-mid="337.5" data-lx="277.290147850633" data-ly="174.4628888228555" data-radial="1" data-index="22" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(427.5 252.79840817926726 115.33459874213315)" text-anchor="start">Dustpan</text><path d="M 280.1188578223194 89.20002690195156 A 270 270 0 0 1 349.99999999999994 80 L 350 240 A 110 110 0 0 0 321.52990503872275 243.7481591082025 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="316.84634717610686" y="98.17300521105216" data-mid="352.5" data-lx="325.2000234781902" data-ly="161.62547633897603" data-radial="1" data-index="23" dominant-baseline="middle" font-size="16" fill="#fff" style="cursor: pointer;" transform="rotate(442.5 316.84634717610686 98.17300521105216)" text-anchor="start">Wipe Back Table</text></g><circle cx="350" cy="350" r="282" fill="none" stroke="#ffffffcc" stroke-width="4"></circle><g id="outer" data-rotation="135" transform="rotate(135 350 350)"><path d="M 350 20 A 330 330 0 0 1 435.4102848838319 31.24447732460743 L 422.98697071891087 77.60891698648271 A 282 282 0 0 0 350 68 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="389.9410148193358" y="46.617872419614" data-mid="7.5" data-lx="389.9410148193358" data-ly="46.617872419614" data-radial="0" data-index="0" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 389.9410148193358 46.617872419614)" text-anchor="middle">1</text><path d="M 435.4102848838319 31.24447732460743 A 330 330 0 0 1 515 64.21161675113524 L 491 105.7808361327883 A 282 282 0 0 0 422.98697071891087 77.60891698648271 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="467.10113030371747" y="67.29286305154625" data-mid="22.5" data-lx="467.10113030371747" data-ly="67.29286305154625" data-radial="0" data-index="1" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 467.10113030371747 67.29286305154625)" text-anchor="middle">2</text><path d="M 515 64.21161675113524 A 330 330 0 0 1 583.3452377915606 116.65476220843931 L 549.4041122946064 150.59588770539358 A 282 282 0 0 0 491 105.7808361327883 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="536.2809972766686" y="107.23387787088203" data-mid="37.5" data-lx="536.2809972766686" data-ly="107.23387787088203" data-radial="0" data-index="2" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 536.2809972766686 107.23387787088203)" text-anchor="middle">3</text><path d="M 583.3452377915606 116.65476220843931 A 330 330 0 0 1 635.7883832488648 184.99999999999997 L 594.2191638672117 208.99999999999997 A 282 282 0 0 0 549.4041122946064 150.59588770539358 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="592.766122129118" y="163.71900272333147" data-mid="52.5" data-lx="592.766122129118" data-ly="163.71900272333147" data-radial="0" data-index="3" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#333" style="cursor: pointer;" transform="rotate(-135 592.766122129118 163.71900272333147)" text-anchor="middle">4</text><path d="M 635.7883832488648 184.99999999999997 A 330 330 0 0 1 668.7555226753925 264.5897151161681 L 622.3910830135173 277.01302928108913 A 282 282 0 0 0 594.2191638672117 208.99999999999997 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="632.7071369484538" y="232.8988696962825" data-mid="67.5" data-lx="632.7071369484538" data-ly="232.8988696962825" data-radial="0" data-index="4" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 632.7071369484538 232.8988696962825)" text-anchor="middle">5</text><path d="M 668.7555226753925 264.5897151161681 A 330 330 0 0 1 680 350 L 632 350 A 282 282 0 0 0 622.3910830135173 277.01302928108913 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="653.3821275803859" y="310.0589851806642" data-mid="82.5" data-lx="653.3821275803859" data-ly="310.0589851806642" data-radial="0" data-index="5" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 653.3821275803859 310.0589851806642)" text-anchor="middle">6</text><path d="M 680 350 A 330 330 0 0 1 668.7555226753925 435.4102848838319 L 622.3910830135173 422.98697071891087 A 282 282 0 0 0 632 350 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="653.3821275803859" y="389.9410148193357" data-mid="97.5" data-lx="653.3821275803859" data-ly="389.9410148193357" data-radial="0" data-index="6" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 653.3821275803859 389.9410148193357)" text-anchor="middle">7</text><path d="M 668.7555226753925 435.4102848838319 A 330 330 0 0 1 635.7883832488648 514.9999999999999 L 594.2191638672117 490.99999999999994 A 282 282 0 0 0 622.3910830135173 422.98697071891087 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="632.7071369484538" y="467.10113030371747" data-mid="112.5" data-lx="632.7071369484538" data-ly="467.10113030371747" data-radial="0" data-index="7" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#333" style="cursor: pointer;" transform="rotate(-135 632.7071369484538 467.10113030371747)" text-anchor="middle">8</text><path d="M 635.7883832488648 514.9999999999999 A 330 330 0 0 1 583.3452377915607 583.3452377915606 L 549.4041122946064 549.4041122946064 A 282 282 0 0 0 594.2191638672117 490.99999999999994 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="592.766122129118" y="536.2809972766686" data-mid="127.5" data-lx="592.766122129118" data-ly="536.2809972766686" data-radial="0" data-index="8" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 592.766122129118 536.2809972766686)" text-anchor="middle">9</text><path d="M 583.3452377915607 583.3452377915606 A 330 330 0 0 1 515 635.7883832488648 L 491 594.2191638672117 A 282 282 0 0 0 549.4041122946064 549.4041122946064 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="536.2809972766685" y="592.766122129118" data-mid="142.5" data-lx="536.2809972766685" data-ly="592.766122129118" data-radial="0" data-index="9" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 536.2809972766685 592.766122129118)" text-anchor="middle">10</text><path d="M 515 635.7883832488648 A 330 330 0 0 1 435.41028488383193 668.7555226753925 L 422.9869707189109 622.3910830135172 A 282 282 0 0 0 491 594.2191638672117 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="467.1011303037175" y="632.7071369484538" data-mid="157.5" data-lx="467.1011303037175" data-ly="632.7071369484538" data-radial="0" data-index="10" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 467.1011303037175 632.7071369484538)" text-anchor="middle">11</text><path d="M 435.41028488383193 668.7555226753925 A 330 330 0 0 1 350.00000000000006 680 L 350.00000000000006 632 A 282 282 0 0 0 422.9869707189109 622.3910830135172 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="389.9410148193358" y="653.3821275803859" data-mid="172.5" data-lx="389.9410148193358" data-ly="653.3821275803859" data-radial="0" data-index="11" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#333" style="cursor: pointer;" transform="rotate(-135 389.9410148193358 653.3821275803859)" text-anchor="middle">12</text><path d="M 350.00000000000006 680 A 330 330 0 0 1 264.5897151161683 668.7555226753925 L 277.01302928108925 622.3910830135173 A 282 282 0 0 0 350.00000000000006 632 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="310.0589851806643" y="653.3821275803859" data-mid="187.5" data-lx="310.0589851806643" data-ly="653.3821275803859" data-radial="0" data-index="12" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 310.0589851806643 653.3821275803859)" text-anchor="middle">13</text><path d="M 264.5897151161683 668.7555226753925 A 330 330 0 0 1 184.99999999999997 635.7883832488648 L 208.99999999999997 594.2191638672117 A 282 282 0 0 0 277.01302928108925 622.3910830135173 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="232.8988696962827" y="632.7071369484538" data-mid="202.5" data-lx="232.8988696962827" data-ly="632.7071369484538" data-radial="0" data-index="13" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 232.8988696962827 632.7071369484538)" text-anchor="middle">14</text><path d="M 184.99999999999997 635.7883832488648 A 330 330 0 0 1 116.65476220843934 583.3452377915607 L 150.5958877053936 549.4041122946064 A 282 282 0 0 0 208.99999999999997 594.2191638672117 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="163.71900272333147" y="592.766122129118" data-mid="217.5" data-lx="163.71900272333147" data-ly="592.766122129118" data-radial="0" data-index="14" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 163.71900272333147 592.766122129118)" text-anchor="middle">15</text><path d="M 116.65476220843934 583.3452377915607 A 330 330 0 0 1 64.21161675113535 515.0000000000001 L 105.78083613278838 491.0000000000001 A 282 282 0 0 0 150.5958877053936 549.4041122946064 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="107.23387787088211" y="536.2809972766686" data-mid="232.5" data-lx="107.23387787088211" data-ly="536.2809972766686" data-radial="0" data-index="15" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#333" style="cursor: pointer;" transform="rotate(-135 107.23387787088211 536.2809972766686)" text-anchor="middle">16</text><path d="M 64.21161675113535 515.0000000000001 A 330 330 0 0 1 31.24447732460743 435.4102848838318 L 77.60891698648271 422.9869707189108 A 282 282 0 0 0 105.78083613278838 491.0000000000001 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="67.29286305154625" y="467.10113030371735" data-mid="247.5" data-lx="67.29286305154625" data-ly="467.10113030371735" data-radial="0" data-index="16" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 67.29286305154625 467.10113030371735)" text-anchor="middle">17</text><path d="M 31.24447732460743 435.4102848838318 A 330 330 0 0 1 20 350.00000000000006 L 68 350.00000000000006 A 282 282 0 0 0 77.60891698648271 422.9869707189108 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="46.617872419614" y="389.9410148193358" data-mid="262.5" data-lx="46.617872419614" data-ly="389.9410148193358" data-radial="0" data-index="17" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 46.617872419614 389.9410148193358)" text-anchor="middle">18</text><path d="M 20 350.00000000000006 A 330 330 0 0 1 31.244477324607487 264.589715116168 L 77.60891698648277 277.0130292810891 A 282 282 0 0 0 68 350.00000000000006 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="46.617872419614" y="310.058985180664" data-mid="277.5" data-lx="46.617872419614" data-ly="310.058985180664" data-radial="0" data-index="18" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 46.617872419614 310.058985180664)" text-anchor="middle">19</text><path d="M 31.244477324607487 264.589715116168 A 330 330 0 0 1 64.21161675113524 184.99999999999997 L 105.78083613278832 208.99999999999997 A 282 282 0 0 0 77.60891698648277 277.0130292810891 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="67.2928630515463" y="232.89886969628247" data-mid="292.5" data-lx="67.2928630515463" data-ly="232.89886969628247" data-radial="0" data-index="19" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#333" style="cursor: pointer;" transform="rotate(-135 67.2928630515463 232.89886969628247)" text-anchor="middle">20</text><path d="M 64.21161675113524 184.99999999999997 A 330 330 0 0 1 116.65476220843925 116.65476220843937 L 150.59588770539355 150.59588770539364 A 282 282 0 0 0 105.78083613278832 208.99999999999997 Z" fill="#1f4d2b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="107.23387787088203" y="163.7190027233315" data-mid="307.5" data-lx="107.23387787088203" data-ly="163.7190027233315" data-radial="0" data-index="20" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 107.23387787088203 163.7190027233315)" text-anchor="middle">21</text><path d="M 116.65476220843925 116.65476220843937 A 330 330 0 0 1 184.99999999999986 64.21161675113535 L 208.9999999999999 105.78083613278838 A 282 282 0 0 0 150.59588770539355 150.59588770539364 Z" fill="#8a9a3c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="163.7190027233314" y="107.23387787088211" data-mid="322.5" data-lx="163.7190027233314" data-ly="107.23387787088211" data-radial="0" data-index="21" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 163.7190027233314 107.23387787088211)" text-anchor="middle">22</text><path d="M 184.99999999999986 64.21161675113535 A 330 330 0 0 1 264.5897151161682 31.24447732460743 L 277.0130292810892 77.60891698648271 A 282 282 0 0 0 208.9999999999999 105.78083613278838 Z" fill="#e8a33c" stroke="#ffffffaa" stroke-width="1.5"></path><text x="232.8988696962826" y="67.29286305154625" data-mid="337.5" data-lx="232.8988696962826" data-ly="67.29286305154625" data-radial="0" data-index="22" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#fff" style="cursor: pointer;" transform="rotate(-135 232.8988696962826 67.29286305154625)" text-anchor="middle">23</text><path d="M 264.5897151161682 31.24447732460743 A 330 330 0 0 1 349.99999999999994 20 L 349.99999999999994 68 A 282 282 0 0 0 277.0130292810892 77.60891698648271 Z" fill="#f5e29b" stroke="#ffffffaa" stroke-width="1.5"></path><text x="310.0589851806642" y="46.617872419614" data-mid="352.5" data-lx="310.0589851806642" data-ly="46.617872419614" data-radial="0" data-index="23" dominant-baseline="middle" font-size="20" font-weight="bold" fill="#333" style="cursor: pointer;" transform="rotate(-135 310.0589851806642 46.617872419614)" text-anchor="middle">24</text></g><g><circle cx="350" cy="350" r="110" fill="#ffffff" stroke="#2d5f2d" stroke-width="3"></circle><text x="350" y="350" text-anchor="middle" dominant-baseline="middle" font-size="18" fill="#2d5f2d">Class Jobs</text></g></svg>
+      <div id="loadOverlay" style="display: none;">Loading...</div>
+    </div>
+    <div class="controls">
+      <button onclick="rotateRing('outer',-1)">↺ Numbers</button>
+      <button onclick="rotateRing('outer',1)">Numbers ↻</button>
+      <button class="secondary" onclick="rotateRing('inner',-1)">↺ Jobs</button>
+      <button class="secondary" onclick="rotateRing('inner',1)">Jobs ↻</button>
+      <button class="reset" onclick="resetWheel()">Reset</button>
+      <button onclick="saveToFile()" style="background:#1a3d6b;">💾 Save to File</button>
+    </div>
+    <div class="hint">Tip: dragging snaps to the nearest slot when you let go. This wheel syncs across devices automatically — "Save to File" also downloads a standalone copy with everything baked in, in case you want an offline backup.</div>
+  </div>
+</div>
+
+<script>
+const N = 24;
+const sliceAngle = 360 / N;
+const cx = 350, cy = 350;
+const STORAGE_KEY = 'wheel-state';
+// This gets filled in automatically when you click "Save to File" — leave as null otherwise.
+let BAKED_STATE = {"outerRot":135,"innerRot":0,"jobs":["Broom Gr","Dustpan","Desk Wipe","Pencils","Dustpan","Desk Wipe","Bookshelves","Desk Wipe","Dustpan","Desk Wipe","Broom Blk","Trash Cans","Vacuum","Desk Wipe","Bookshelves","Broom Blk","Bookshelves","Broom Red","Line Leader/Mop/Sub","Dustpan","Chromebooks","Line Leader/Sub","Dustpan","Wipe Back Table"],"numbers":["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24"],"names":"Leia\nMiles\nLogan\nJeremiah\nLauren\nJaxyn\nElethea\nKiffy\nNikki\nRay\nJackson\nElise\nAddie\nOrion\nIsla\nFinn\nPaige\nCavan\nBen\nAdaline\nOliver\nEvangeline\nEmma\nBrooklyn\n\n"};
+
+// Ring radii
+const centerR   = 110;
+const innerR1   = 110, innerR2 = 270;   // job ring band
+const outerR1   = 282, outerR2 = 330;   // number ring band
+
+const colors = ['#1f4d2b', '#8a9a3c', '#e8a33c', '#f5e29b'];
+
+let numberLabels = Array.from({length:N}, (_,i)=>String(i+1));
+let jobs = [
+  "Broom Gr","Dustpan","Desk Wipe","Pencils","Dustpan","Desk Wipe",
+  "Bookshelves","Desk Wipe","Dustpan","Desk Wipe","Broom Blk","Trash Cans",
+  "Vacuum","Desk Wipe","Bookshelves","Broom Blk","Bookshelves","Broom Red",
+  "Mop/Sub","Dustpan","Chromebooks","Line Leader/Sub","Dustpan","Water Plants"
+];
+
+const svgns = "http://www.w3.org/2000/svg";
+const svg = document.getElementById('wheel');
+const wheelWrap = document.getElementById('wheelWrap');
+const loadOverlay = document.getElementById('loadOverlay');
+const syncStatus = document.getElementById('syncStatus');
+const namesInput = document.getElementById('namesInput');
+const nameList = document.getElementById('nameList');
+
+function polar(r, thetaDeg){
+  const t = thetaDeg * Math.PI / 180;
+  return [cx + r*Math.sin(t), cy - r*Math.cos(t)];
+}
+
+function norm360(a){
+  a = a % 360;
+  if(a < 0) a += 360;
+  return a;
+}
+
+function wedgePath(rInner, rOuter, startDeg, endDeg){
+  const [x1,y1] = polar(rOuter, startDeg);
+  const [x2,y2] = polar(rOuter, endDeg);
+  const [x3,y3] = polar(rInner, endDeg);
+  const [x4,y4] = polar(rInner, startDeg);
+  const largeArc = (endDeg - startDeg) > 180 ? 1 : 0;
+  return `M ${x1} ${y1} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2} ${y2} L ${x3} ${y3} A ${rInner} ${rInner} 0 ${largeArc} 0 ${x4} ${y4} Z`;
+}
+
+let dragMoved = false;
+let activeEditor = null;
+let outerRing, innerRing;
+
+function commitEditor(textEl){
+  if(!activeEditor) return;
+  const val = activeEditor.value.trim();
+  if(val !== ''){
+    textEl.textContent = val;
+    const idx = parseInt(textEl.dataset.index, 10);
+    if(textEl.dataset.radial === '1') jobs[idx] = val;
+    else numberLabels[idx] = val;
+    saveState();
+  }
+  activeEditor.remove();
+  activeEditor = null;
+}
+
+function openInlineEditor(textEl){
+  if(activeEditor) return;
+  const rect = textEl.getBoundingClientRect();
+  const wrapRect = wheelWrap.getBoundingClientRect();
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'inlineEditBox';
+  input.value = textEl.textContent;
+  const w = Math.max(rect.width + 24, 70);
+  const h = Math.max(rect.height + 8, 22);
+  input.style.left = (rect.left - wrapRect.left + rect.width/2 - w/2) + 'px';
+  input.style.top  = (rect.top  - wrapRect.top  + rect.height/2 - h/2) + 'px';
+  input.style.width = w + 'px';
+  input.style.height = h + 'px';
+  input.style.fontSize = window.getComputedStyle(textEl).fontSize;
+  wheelWrap.appendChild(input);
+  activeEditor = input;
+  input.focus();
+  input.select();
+  input.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter') commitEditor(textEl);
+    if(e.key === 'Escape'){ activeEditor.remove(); activeEditor = null; }
+  });
+  input.addEventListener('blur', ()=> commitEditor(textEl));
+}
+
+function buildRing(id, rInner, rOuter, labels, colorOffset, fontSize, bold, radial){
+  const g = document.createElementNS(svgns,'g');
+  g.setAttribute('id', id);
+  g.dataset.rotation = 0;
+  for(let i=0;i<N;i++){
+    const start = i*sliceAngle;
+    const end = start+sliceAngle;
+    const mid = start + sliceAngle/2;
+
+    const path = document.createElementNS(svgns,'path');
+    path.setAttribute('d', wedgePath(rInner, rOuter, start, end));
+    const fillColor = colors[(i+colorOffset)%4];
+    path.setAttribute('fill', fillColor);
+    path.setAttribute('stroke', '#ffffffaa');
+    path.setAttribute('stroke-width', '1.5');
+    g.appendChild(path);
+
+    const labelR = (rInner+rOuter)/2;
+    const [lx,ly] = polar(labelR, mid);
+    const text = document.createElementNS(svgns,'text');
+    text.setAttribute('x', lx);
+    text.setAttribute('y', ly);
+    text.dataset.mid = mid;
+    text.dataset.lx = lx;
+    text.dataset.ly = ly;
+    text.dataset.radial = radial ? '1' : '0';
+    text.dataset.index = i;
+    text.setAttribute('dominant-baseline','middle');
+    text.setAttribute('font-size', fontSize);
+    if(bold) text.setAttribute('font-weight','bold');
+    text.setAttribute('fill', fillColor===colors[3] ? '#333' : '#fff');
+    text.style.cursor = 'pointer';
+    text.textContent = labels[i];
+    text.addEventListener('click', ()=>{
+      if(dragMoved) return;
+      openInlineEditor(text);
+    });
+    g.appendChild(text);
+  }
+  svg.appendChild(g);
+  return g;
+}
+
+function buildGapRing(){
+  const circleOuter = document.createElementNS(svgns,'circle');
+  circleOuter.setAttribute('cx', cx); circleOuter.setAttribute('cy', cy); circleOuter.setAttribute('r', outerR1);
+  circleOuter.setAttribute('fill', 'none');
+  circleOuter.setAttribute('stroke', '#ffffffcc');
+  circleOuter.setAttribute('stroke-width', '4');
+  svg.appendChild(circleOuter);
+}
+
+function buildCenter(){
+  const g = document.createElementNS(svgns,'g');
+  const circle = document.createElementNS(svgns,'circle');
+  circle.setAttribute('cx', cx); circle.setAttribute('cy', cy); circle.setAttribute('r', centerR);
+  circle.setAttribute('fill', '#ffffff');
+  circle.setAttribute('stroke', '#2d5f2d');
+  circle.setAttribute('stroke-width', '3');
+  g.appendChild(circle);
+  const t = document.createElementNS(svgns,'text');
+  t.setAttribute('x', cx); t.setAttribute('y', cy);
+  t.setAttribute('text-anchor','middle');
+  t.setAttribute('dominant-baseline','middle');
+  t.setAttribute('font-size','18');
+  t.setAttribute('fill','#2d5f2d');
+  t.textContent = 'Class Jobs';
+  g.appendChild(t);
+  svg.appendChild(g);
+}
+
+const jobLabelPadding = 16;
+
+function updateRingLabels(ring, currentRot){
+  const texts = ring.querySelectorAll('text');
+  texts.forEach(text=>{
+    if(text.dataset.radial === '1'){
+      const mid = parseFloat(text.dataset.mid);
+      const effectiveAngle = norm360(mid + currentRot);
+      const flip = effectiveAngle > 180 && effectiveAngle < 360;
+      const r = flip ? (innerR2 - jobLabelPadding) : (innerR1 + jobLabelPadding);
+      const [lx, ly] = polar(r, mid);
+      const localRot = mid - 90 + (flip ? 180 : 0);
+      text.setAttribute('x', lx);
+      text.setAttribute('y', ly);
+      text.setAttribute('transform', `rotate(${localRot} ${lx} ${ly})`);
+      text.setAttribute('text-anchor', 'start');
+    } else {
+      const lx = parseFloat(text.dataset.lx);
+      const ly = parseFloat(text.dataset.ly);
+      text.setAttribute('transform', `rotate(${-currentRot} ${lx} ${ly})`);
+      text.setAttribute('text-anchor', 'middle');
+    }
+  });
+}
+
+let dragTarget = null;
+let startPointerAngle = 0;
+let startRotation = 0;
+
+function angleFromCenter(clientX, clientY){
+  const rect = svg.getBoundingClientRect();
+  const scale = 700 / rect.width;
+  const x = (clientX-rect.left)*scale - cx;
+  const y = (clientY-rect.top)*scale - cy;
+  let deg = Math.atan2(x, -y) * 180 / Math.PI;
+  if(deg < 0) deg += 360;
+  return deg;
+}
+
+svg.addEventListener('pointerdown', (e)=>{
+  const rect = svg.getBoundingClientRect();
+  const scale = 700 / rect.width;
+  const x = (e.clientX-rect.left)*scale - cx;
+  const y = (e.clientY-rect.top)*scale - cy;
+  const dist = Math.sqrt(x*x+y*y);
+  if(dist > outerR1) dragTarget = 'outer';
+  else if(dist > innerR1) dragTarget = 'inner';
+  else { dragTarget = null; return; }
+  dragMoved = false;
+  startPointerAngle = angleFromCenter(e.clientX, e.clientY);
+  startRotation = parseFloat((dragTarget==='outer'?outerRing:innerRing).dataset.rotation);
+  svg.setPointerCapture(e.pointerId);
+});
+
+svg.addEventListener('pointermove', (e)=>{
+  if(!dragTarget) return;
+  const curAngle = angleFromCenter(e.clientX, e.clientY);
+  let delta = curAngle - startPointerAngle;
+  if(delta > 180) delta -= 360;
+  if(delta < -180) delta += 360;
+  if(Math.abs(delta) > 3) dragMoved = true;
+  const ring = dragTarget==='outer' ? outerRing : innerRing;
+  const newRot = startRotation + delta;
+  ring.setAttribute('transform', `rotate(${newRot} ${cx} ${cy})`);
+  ring.dataset.rotation = newRot;
+  updateRingLabels(ring, newRot);
+});
+
+svg.addEventListener('pointerup', (e)=>{
+  const wasDragTarget = dragTarget;
+  if(wasDragTarget){
+    const ring = wasDragTarget==='outer' ? outerRing : innerRing;
+    let rot = parseFloat(ring.dataset.rotation);
+    const snapped = Math.round(rot/sliceAngle)*sliceAngle;
+    ring.setAttribute('transform', `rotate(${snapped} ${cx} ${cy})`);
+    ring.dataset.rotation = snapped;
+    updateRingLabels(ring, snapped);
+    if(dragMoved) saveState();
+  }
+  dragTarget = null;
+  if(!dragMoved){
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if(el && el.tagName === 'text' && el.dataset && el.dataset.mid !== undefined){
+      openInlineEditor(el);
+    }
+  }
+});
+
+function rotateRing(which, dir){
+  const ring = which==='outer' ? outerRing : innerRing;
+  const rot = parseFloat(ring.dataset.rotation) + dir*sliceAngle;
+  ring.setAttribute('transform', `rotate(${rot} ${cx} ${cy})`);
+  ring.dataset.rotation = rot;
+  updateRingLabels(ring, rot);
+  saveState();
+}
+
+function resetWheel(){
+  [outerRing, innerRing].forEach(r=>{
+    r.setAttribute('transform', `rotate(0 ${cx} ${cy})`);
+    r.dataset.rotation = 0;
+    updateRingLabels(r, 0);
+  });
+  saveState();
+}
+
+function renderNames(){
+  const lines = namesInput.value.split('\n').map(s=>s.trim()).filter(s=>s.length>0);
+  nameList.innerHTML = '';
+  for(let i=0;i<Math.min(lines.length, N);i++){
+    const row = document.createElement('div');
+    row.innerHTML = `<span class="num">${i+1}.</span> ${lines[i]}`;
+    nameList.appendChild(row);
+  }
+  if(lines.length > N){
+    const warn = document.createElement('div');
+    warn.style.color = '#c0392b';
+    warn.style.fontSize = '12px';
+    warn.textContent = `Note: only the first ${N} names are shown (you pasted ${lines.length}).`;
+    nameList.appendChild(warn);
+  }
+}
+
+let namesSaveTimer = null;
+namesInput.addEventListener('input', ()=>{
+  renderNames();
+  clearTimeout(namesSaveTimer);
+  namesSaveTimer = setTimeout(saveState, 600);
+});
+
+// ---- Sync (storage) ----
+
+async function saveState(){
+  if(!window.storage){
+    syncStatus.textContent = 'Auto-sync unavailable in this copy — use "Save to File" below to keep changes';
+    syncStatus.className = 'error';
+    return;
+  }
+  syncStatus.textContent = 'Saving...';
+  syncStatus.className = 'saving';
+  const state = {
+    outerRot: parseFloat(outerRing.dataset.rotation) || 0,
+    innerRot: parseFloat(innerRing.dataset.rotation) || 0,
+    jobs: jobs.slice(),
+    numbers: numberLabels.slice(),
+    names: namesInput.value
+  };
+  try{
+    const result = await window.storage.set(STORAGE_KEY, JSON.stringify(state), true);
+    if(result){
+      syncStatus.textContent = 'Synced across devices ✓';
+      syncStatus.className = '';
+    } else {
+      syncStatus.textContent = 'Could not sync — changes saved locally only';
+      syncStatus.className = 'error';
+    }
+  }catch(err){
+    console.error('Save failed', err);
+    syncStatus.textContent = 'Could not sync — changes saved locally only';
+    syncStatus.className = 'error';
+  }
+}
+
+async function loadState(){
+  if(!window.storage) return null;
+  try{
+    const result = await window.storage.get(STORAGE_KEY, true);
+    if(result && result.value) return JSON.parse(result.value);
+  }catch(err){
+    // no saved state yet — that's fine, use defaults
+  }
+  return null;
+}
+
+function currentStateSnapshot(){
+  return {
+    outerRot: parseFloat(outerRing.dataset.rotation) || 0,
+    innerRot: parseFloat(innerRing.dataset.rotation) || 0,
+    jobs: jobs.slice(),
+    numbers: numberLabels.slice(),
+    names: namesInput.value
+  };
+}
+
+function saveToFile(){
+  // Commit any label currently being edited before we capture state
+  if(activeEditor) activeEditor.blur();
+
+  const state = currentStateSnapshot();
+
+  // Bake the current state into this page's own script so the downloaded
+  // copy opens showing exactly what's on screen right now, even offline.
+  const scriptEl = document.scripts[document.scripts.length - 1];
+  scriptEl.textContent = scriptEl.textContent.replace(
+    /let BAKED_STATE = .*?;/s,
+    `let BAKED_STATE = ${JSON.stringify(state)};`
+  );
+
+  const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([htmlContent], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Classroom_Job_Wheel.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  syncStatus.textContent = 'File saved — replace your old file with the downloaded copy';
+  syncStatus.className = '';
+}
+
+async function init(){
+  svg.innerHTML = ''; // avoid duplicate rings if this file already had baked-in markup
+
+  let saved = await loadState();
+  if(!saved && BAKED_STATE) saved = BAKED_STATE;
+
+  if(saved){
+    if(Array.isArray(saved.jobs) && saved.jobs.length === N) jobs = saved.jobs.slice();
+    if(Array.isArray(saved.numbers) && saved.numbers.length === N) numberLabels = saved.numbers.slice();
+  }
+
+  innerRing = buildRing('inner', innerR1, innerR2, jobs, 2, 16, false, true);
+  buildGapRing();
+  outerRing = buildRing('outer', outerR1, outerR2, numberLabels, 0, 20, true, false);
+  buildCenter();
+
+  const outerRot = (saved && saved.outerRot) || 0;
+  const innerRot = (saved && saved.innerRot) || 0;
+  outerRing.setAttribute('transform', `rotate(${outerRot} ${cx} ${cy})`);
+  outerRing.dataset.rotation = outerRot;
+  innerRing.setAttribute('transform', `rotate(${innerRot} ${cx} ${cy})`);
+  innerRing.dataset.rotation = innerRot;
+  updateRingLabels(outerRing, outerRot);
+  updateRingLabels(innerRing, innerRot);
+
+  if(saved && typeof saved.names === 'string'){
+    namesInput.value = saved.names;
+    renderNames();
+  }
+
+  loadOverlay.style.display = 'none';
+  if(!window.storage){
+    syncStatus.textContent = saved ? 'Loaded from saved file (offline copy)' : 'Offline copy — use "Save to File" to keep changes';
+  } else {
+    syncStatus.textContent = saved ? 'Loaded latest synced version' : 'Ready — changes will sync automatically';
+  }
+  syncStatus.className = '';
+}
+
+init();
+</script>
+
+
+</body></html>

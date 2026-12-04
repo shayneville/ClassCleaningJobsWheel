@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line Leaders</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --forest:#173b22;
+    --amber:#e8a33c;
+    --card:#fffdf6;
+    --ink:#1b2a1e;
+    --muted:#5f6f61;
+    --light:#fdf6dc;
+    --font:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,serif;
+    --pad:10px; --gap:6px; --fs:32px; --title-fs:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:radial-gradient(120% 120% at 50% 0%, #25582f 0%, var(--forest) 60%, #10291a 100%);
+    color:var(--ink);
+    font-family:var(--font);
+    overflow:hidden;
+    display:flex; flex-direction:column;
+    padding:var(--pad);
+  }
+  #title{
+    margin:0 0 var(--gap);
+    color:var(--light);
+    font-size:var(--title-fs);
+    font-weight:800;
+    line-height:1.1;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #board{
+    flex:1; min-height:0;
+    display:grid;
+    grid-auto-rows:minmax(0,1fr);
+    gap:var(--gap);
+  }
+  #board.side{
+    grid-template-rows:minmax(0,1fr);
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
+  }
+  .entry{
+    display:flex; align-items:center;
+    gap:calc(var(--fs) * .32);
+    min-width:0; min-height:0;
+    overflow:hidden;
+    background:var(--card);
+    border-radius:calc(var(--fs) * .22);
+    padding-right:calc(var(--fs) * .38);
+    box-shadow:0 2px 0 rgba(0,0,0,.22);
+  }
+  .entry.no-tag{padding-left:calc(var(--fs) * .38)}
+  .tag{
+    align-self:stretch;
+    display:flex; align-items:center; justify-content:center;
+    min-width:calc(var(--fs) * 1.7);
+    padding:0 calc(var(--fs) * .3);
+    background:var(--amber);
+    color:#22180a;
+    font-size:calc(var(--fs) * .52);
+    font-weight:800;
+  }
+  .name{flex:0 0 auto; font-size:var(--fs); font-weight:800; white-space:nowrap; line-height:1.1}
+  .num{margin-left:auto; flex:0 0 auto; font-size:calc(var(--fs) * .42); font-weight:600; color:var(--muted); white-space:nowrap}
+  #msg{color:var(--light); font-size:max(13px, calc(var(--title-fs) * .85)); align-self:center; margin:auto; text-align:center}
+</style>
+</head>
+<body>
+<h1 id="title">Line Leaders</h1>
+<div id="board" aria-live="polite"></div>
+<div id="msg">Loading&hellip;</div>
+
+<script>
+(function(){
+  // Shows the students whose job contains "Line Leader", read from the same
+  // jobs list the main page saves (jobs.json in the GitHub repository).
+  // Optional: ?job=Chromebooks&title=Tech%20Helpers shows a different job instead.
+  const params = new URLSearchParams(location.search);
+  const JOB = (params.get('job') || 'Line Leader').trim();
+  const TITLE = params.get('title') || (/^line leader$/i.test(JOB) ? 'Line Leaders' : JOB);
+  const LOCAL_KEY = 'classJobsList.v1';     // the main page's copy in this browser
+  const CHECK_MS = 60 * 1000;
+
+  const REPO = (function(){
+    const fallback = { owner:'shayneville', repo:'ClassCleaningJobsWheel', branch:'main' };
+    const h = location.hostname;
+    if(!/\.github\.io$/i.test(h)) return fallback;
+    const owner = h.split('.')[0];
+    let seg = location.pathname.split('/').filter(Boolean)[0] || '';
+    if(!seg || /\.html?$/i.test(seg)) seg = owner + '.github.io';
+    return { owner, repo: seg, branch:'main' };
+  })();
+  const API_URL = `https://api.github.com/repos/${REPO.owner}/${REPO.repo}/contents/jobs.json?ref=${REPO.branch}`;
+  const RAW_URL = `https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/jobs.json`;
+
+  const titleEl = document.getElementById('title');
+  const board = document.getElementById('board');
+  const msg = document.getElementById('msg');
+  titleEl.textContent = TITLE;
+  document.title = TITLE;
+
+  const jobPattern = new RegExp(
+    JOB.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*') + '\\s*(\\d+)?', 'i');
+
+  function valid(s){ return s && Array.isArray(s.jobs) && Array.isArray(s.names); }
+  function b64decode(b64){
+    const bin = atob(String(b64).replace(/\s/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  // ---------- reading the list ----------
+  function readLocal(){
+    try{
+      const t = localStorage.getItem(LOCAL_KEY);
+      return t ? JSON.parse(t) : null;
+    }catch(e){ return null; }
+  }
+  async function fromMainPage(){
+    // Before jobs.json exists, use the list built into the main page.
+    try{
+      const r = await fetch('./?t=' + Date.now(), { cache:'no-store' });
+      if(!r.ok) return null;
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const el = doc.getElementById('baked-state');
+      return el ? JSON.parse(el.textContent) : null;
+    }catch(e){ return null; }
+  }
+  async function fetchRemote(){
+    try{
+      // "no-cache" asks GitHub whether the file changed; an unchanged answer is
+      // tiny and doesn't use up GitHub's request allowance.
+      const r = await fetch(API_URL, { headers:{ 'Accept':'application/vnd.github+json' }, cache:'no-cache' });
+      if(r.ok){ const j = await r.json(); return JSON.parse(b64decode(j.content)); }
+      if(r.status === 404) return fromMainPage();
+    }catch(e){ /* try the other copies */ }
+    for(const url of [RAW_URL + '?t=' + Date.now(), 'jobs.json?t=' + Date.now()]){
+      try{
+        const r = await fetch(url, { cache:'no-store' });
+        if(r.ok) return await r.json();
+      }catch(e){ /* next */ }
+    }
+    return fromMainPage();
+  }
+
+  // ---------- choosing and drawing ----------
+  let current = null;
+  let entries = [];
+  let drawnKey = '';
+
+  function consider(s){
+    if(!valid(s)) return;
+    if(current && (Number(s.savedAt) || 0) < (Number(current.savedAt) || 0)) return;
+    current = s;
+    draw();
+  }
+
+  function ordinal(n){
+    const s = ['th','st','nd','rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  function draw(){
+    entries = [];
+    current.jobs.forEach((job, i) => {
+      const m = String(job).match(jobPattern);
+      if(m) entries.push({ num: i + 1, name: String(current.names[i] || '').trim(), pos: m[1] ? Number(m[1]) : null });
+    });
+    entries.sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999) || a.num - b.num);
+    const key = JSON.stringify(entries);
+    if(key === drawnKey) return;
+    drawnKey = key;
+
+    board.textContent = '';
+    const tags = entries.length > 0 && entries.every(e => e.pos !== null);
+    entries.forEach(e => {
+      const row = document.createElement('div');
+      row.className = 'entry' + (tags ? '' : ' no-tag');
+      if(tags){
+        const t = document.createElement('div');
+        t.className = 'tag';
+        t.textContent = ordinal(e.pos);
+        row.appendChild(t);
+      }
+      const n = document.createElement('div');
+      n.className = 'name';
+      n.textContent = e.name || ('#' + e.num);
+      row.appendChild(n);
+      if(e.name){
+        const num = document.createElement('div');
+        num.className = 'num';
+        num.textContent = '#' + e.num;
+        row.appendChild(num);
+      }
+      board.appendChild(row);
+    });
+    if(entries.length){ msg.hidden = true; board.hidden = false; }
+    else { board.hidden = true; msg.hidden = false; msg.textContent = 'No “' + JOB + '” job on the list'; }
+    size();
+  }
+
+  // ---------- sizing: as large as the widget allows ----------
+  function size(){
+    const W = window.innerWidth, H = window.innerHeight;
+    const short = Math.min(W, H);
+    const pad = Math.max(6, short * 0.05);
+    const titleFs = Math.max(12, Math.min(H * 0.13, W * 0.08, 40));
+    const gap = Math.max(4, pad * 0.6);
+    const root = document.documentElement.style;
+    root.setProperty('--pad', pad + 'px');
+    root.setProperty('--gap', gap + 'px');
+    root.setProperty('--title-fs', titleFs + 'px');
+    if(!entries.length) return;
+
+    // Rough width of one row, in units of the name's font size.
+    const n = entries.length;
+    const longest = Math.max(...entries.map(e => (e.name || '#' + e.num).length));
+    const hasTags = !board.querySelector('.no-tag');
+    const units = longest * 0.62 + (hasTags ? 2.5 : 0.5) + 1.6;
+    const availW = W - pad * 2;
+    const availH = H - pad * 2 - titleFs * 1.1 - gap;
+    const fsStacked = Math.min(((availH - gap * (n - 1)) / n) * 0.56, availW / units);
+    const fsSide = Math.min(availH * 0.56, ((availW - gap * (n - 1)) / n) / units);
+    const side = n > 1 && fsSide > fsStacked * 1.08;
+    let fs = Math.max(10, side ? fsSide : fsStacked);
+    board.classList.toggle('side', side);
+    root.setProperty('--fs', fs + 'px');
+
+    // Shrink a little at a time if anything still doesn't fit.
+    for(let k = 0; k < 25 && overflowing() && fs > 10; k++){
+      fs *= 0.93;
+      root.setProperty('--fs', fs + 'px');
+    }
+  }
+  function overflowing(){
+    if(board.scrollHeight > board.clientHeight + 1) return true;
+    return [...board.children].some(e => e.scrollWidth > e.clientWidth + 1);
+  }
+
+  // ---------- keep it current ----------
+  let loadedOnce = false;
+  async function refresh(){
+    consider(readLocal());
+    const remote = await fetchRemote();
+    consider(remote);
+    if(!current && !loadedOnce){ msg.textContent = 'Can’t load the jobs list right now'; }
+    loadedOnce = true;
+  }
+
+  // Instant update when the main page changes in this same browser.
+  window.addEventListener('storage', e => { if(e.key === LOCAL_KEY) consider(readLocal()); });
+  window.addEventListener('resize', size);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(size);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) refresh(); });
+  setInterval(() => { if(!document.hidden) refresh(); }, CHECK_MS);
+  size();
+  refresh();
+})();
+</script>
+</body>
+</html>

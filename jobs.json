@@ -1,5 +1,6 @@
 {
   "jobs": [
+    "Vacuum",
     "Desk Wipe",
     "Bookshelves",
     "Black Broom",
@@ -22,8 +23,7 @@
     "Dustpan",
     "Desk Wipe",
     "Black Broom",
-    "Trash Cans - Out, In, Clean",
-    "Vacuum"
+    "Trash Cans - Out, In, Clean"
   ],
   "names": [
     "Leia",
@@ -51,5 +51,5 @@
     "Emma",
     "Brooklyn"
   ],
-  "savedAt": 1796412392842
+  "savedAt": 1796412404160
 }

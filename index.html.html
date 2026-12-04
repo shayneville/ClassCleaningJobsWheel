@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Jobs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --forest:#173b22;
+    --forest-2:#1f4d2b;
+    --olive:#66762a;
+    --amber:#e8a33c;
+    --cream:#f2d677;
+    --card:#fffdf6;
+    --ink:#1b2a1e;
+    --job:#1f4d2b;
+    --divider:#e9e0c2;
+    --light:#fdf6dc;
+    --font:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  [hidden]{display:none !important}
+  body{
+    background:radial-gradient(120% 90% at 50% 0%, #25582f 0%, var(--forest) 55%, #10291a 100%);
+    color:var(--ink);
+    font-family:var(--font);
+    display:grid;
+    grid-template-rows:auto minmax(0,1fr);
+    overflow:hidden;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;
+    padding:8px 14px 6px;
+    color:var(--light);
+  }
+  header h1{
+    margin:0 auto 0 0;
+    font-size:clamp(18px,2.6vw,32px);
+    font-weight:800;
+    letter-spacing:.01em;
+  }
+  #status{font-size:13px; color:rgba(253,246,220,.8); transition:opacity .4s}
+  #status.error{color:#ffd28a; font-weight:600}
+  .tools{display:flex; flex-wrap:wrap; gap:6px}
+  .tools button,.sheet button{
+    font:600 14px/1 var(--font);
+    color:var(--light);
+    background:rgba(255,255,255,.08);
+    border:1.5px solid rgba(253,246,220,.35);
+    border-radius:999px;
+    padding:8px 13px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .tools button:hover{background:rgba(255,255,255,.18)}
+  .tools button:disabled{opacity:.6; cursor:wait}
+  .tools button:focus-visible,.sheet button:focus-visible,.sheet input:focus-visible{outline:3px solid var(--amber); outline-offset:2px}
+  button.primary{background:var(--amber) !important; border-color:var(--amber) !important; color:#2a1d05 !important}
+  #btnSettings{padding:8px 11px}
+  #btnSave .dot{
+    display:none; width:8px; height:8px; border-radius:50%;
+    background:#7a1f12; margin-left:7px; vertical-align:middle;
+  }
+  #btnSave.dirty .dot{display:inline-block}
+
+  /* ---------- list ---------- */
+  main{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:0 14px;
+    padding:4px 14px 14px;
+    min-height:0;
+  }
+  .col{
+    display:grid;
+    grid-template-rows:repeat(12,minmax(0,1fr));
+    gap:clamp(3px,0.9vh,8px);
+    min-height:0;
+  }
+  .row{
+    display:grid;
+    grid-template-columns:calc(var(--row-h,40px) * 1.25) minmax(0,1fr) minmax(0,1.35fr);
+    background:var(--card);
+    border-radius:clamp(6px,calc(var(--row-h,40px) * .18),12px);
+    overflow:hidden;
+    min-height:0;
+    box-shadow:0 2px 0 rgba(0,0,0,.22);
+  }
+  body.no-names .row{grid-template-columns:calc(var(--row-h,40px) * 1.25) minmax(0,1fr)}
+  body.no-names .name{display:none}
+
+  .num{
+    display:flex; align-items:center; justify-content:center;
+    font-weight:800;
+    font-size:calc(var(--row-h,40px) * .54);
+    font-variant-numeric:tabular-nums;
+  }
+  .c0 .num{background:var(--forest-2); color:#fff}
+  .c1 .num{background:var(--olive); color:#fff}
+  .c2 .num{background:var(--amber); color:#22180a}
+  .c3 .num{background:var(--cream); color:#22180a}
+
+  .cell{
+    display:flex; align-items:center;
+    min-width:0;
+    overflow:hidden;
+    padding:0 calc(var(--row-h,40px) * .3);
+    cursor:text;
+  }
+  .cell .txt{
+    white-space:nowrap;
+    outline:none;
+    min-width:1ch;
+  }
+  .name .txt{font-size:calc(var(--row-h,40px) * .44); font-weight:600}
+  .job{border-left:2px solid var(--divider)}
+  .job .txt{font-size:calc(var(--row-h,40px) * .48); font-weight:800; color:var(--job)}
+  .name .txt:empty::before{content:'\2014'; opacity:.3}
+  .cell.editing{box-shadow:inset 0 0 0 3px var(--amber); overflow:visible}
+  .cell.editing .txt:empty::before{content:''}
+
+  @keyframes inDown{from{transform:translateY(-60%); opacity:0} to{transform:none; opacity:1}}
+  @keyframes inUp{from{transform:translateY(60%); opacity:0} to{transform:none; opacity:1}}
+  .job.anim-down .txt{animation:inDown .35s ease-out}
+  .job.anim-up .txt{animation:inUp .35s ease-out}
+  @media (prefers-reduced-motion:reduce){ .job .txt{animation:none !important} }
+
+  /* narrow screens: one column, scrollable */
+  @media (max-width:560px){
+    html,body{height:auto; min-height:100%}
+    body{overflow:visible; grid-template-rows:auto auto}
+    main{grid-template-columns:1fr; gap:6px 0; min-height:auto}
+    .col{grid-template-rows:none; grid-auto-rows:52px; gap:6px; min-height:auto}
+    header{padding:8px 16px 6px}
+    main{padding:4px 16px 16px}
+  }
+
+  /* ---------- dialogs ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:20;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(8,20,12,.6);
+    padding:16px;
+  }
+  .sheet{
+    background:var(--card);
+    color:var(--ink);
+    border-radius:14px;
+    padding:18px;
+    width:min(380px,100%);
+    max-height:100%;
+    overflow:auto;
+    display:flex; flex-direction:column; gap:10px;
+    box-shadow:0 12px 40px rgba(0,0,0,.4);
+  }
+  .sheet h2{margin:0; font-size:20px}
+  .sheet p{margin:0; font-size:14px; color:#4a5a4c; line-height:1.4}
+  .sheet p.note{font-size:13px}
+  .sheet p.ok{color:#1f4d2b; font-weight:600}
+  .sheet p.err{color:#9a2b14; font-weight:600}
+  .sheet a{color:#1f4d2b; font-weight:600}
+  .sheet label{font-size:14px; font-weight:600; margin-bottom:-2px}
+  .sheet input:focus-visible{outline-offset:0}
+  #keyForm{display:flex; flex-direction:column; gap:8px}
+  .sheet hr{border:0; border-top:1px solid var(--divider); margin:4px 0; width:100%}
+  #roster{
+    width:100%;
+    height:min(560px,60vh);
+    resize:vertical;
+    padding:8px 10px;
+    font:16px/1.45 var(--font);
+    border:1.5px solid #b9c9b2;
+    border-radius:8px;
+    color:var(--ink);
+    background:#fff;
+  }
+  #keyInput{
+    width:100%;
+    padding:9px 10px;
+    font:15px var(--font);
+    border:1.5px solid #b9c9b2;
+    border-radius:8px;
+    background:#fff;
+    color:var(--ink);
+  }
+  .sheet .actions{display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap}
+  .sheet button{color:var(--ink); background:#fff; border-color:#b9c9b2}
+  .sheet button.wide{align-self:flex-start}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Class Jobs</h1>
+  <span id="status" aria-live="polite"></span>
+  <div class="tools">
+    <button id="btnUp" title="Each job moves to the number before it (#1 wraps to #24)">&#9650; Move jobs up</button>
+    <button id="btnDown" title="Each job moves to the next number (#24 wraps to #1)">Move jobs down &#9660;</button>
+    <button id="btnNames" title="Paste a list of names, one per line">Paste names</button>
+    <button id="btnSettings" title="GitHub key and backup file" aria-label="GitHub key and backup file">&#9881;</button>
+    <button id="btnSave" class="primary" title="Update the website so every screen shows this list">Save to Website<span class="dot" aria-hidden="true"></span></button>
+  </div>
+</header>
+
+<main id="list">
+  <div class="col" id="col1"></div>
+  <div class="col" id="col2"></div>
+</main>
+
+<div id="namesModal" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ntitle">
+    <h2 id="ntitle">Student names</h2>
+    <p>One name per line. Line 1 is #1.</p>
+    <textarea id="roster" spellcheck="false"></textarea>
+    <div class="actions">
+      <button id="btnNamesCancel">Cancel</button>
+      <button id="btnNamesApply" class="primary">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div id="keyModal" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ktitle">
+    <h2 id="ktitle">Save to website</h2>
+    <p id="keyMsg" hidden></p>
+    <div id="keyConnected" hidden>
+      <p class="ok">&#10003; GitHub key saved in this browser</p>
+    </div>
+    <div id="keyForm">
+      <label for="keyInput">GitHub access key</label>
+      <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+      <p class="note">Kept only in this browser, never in the website file. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a key on GitHub</a></p>
+    </div>
+    <div class="actions">
+      <button id="btnForget" hidden>Remove key</button>
+      <button id="btnConnect" class="primary">Connect</button>
+    </div>
+    <hr>
+    <button id="btnBackup" class="wide" title="Download this page with the current list saved inside">Download backup file</button>
+    <div class="actions">
+      <button id="btnKeyClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fallback copy of the jobs and names, used if the website's jobs.json can't be read.
+     "Download backup file" rewrites this block in the downloaded copy. -->
+<script type="application/json" id="baked-state">
+{"jobs": ["Desk Wipe", "Broom Blk", "Trash Cans", "Vacuum", "Desk Wipe", "Bookshelves", "Broom Blk", "Bookshelves", "Broom Red", "Line Leader/Mop/Sub", "Dustpan", "Chromebooks", "Line Leader/Sub", "Dustpan", "Wipe Back Table", "Broom Gr", "Dustpan", "Desk Wipe", "Pencils", "Dustpan", "Desk Wipe", "Bookshelves", "Desk Wipe", "Dustpan"], "names": ["Leia", "Miles", "Logan", "Jeremiah", "Lauren", "Jaxyn", "Elethea", "Kiffy", "Nikki", "Ray", "Jackson", "Elise", "Addie", "Orion", "Isla", "Finn", "Paige", "Cavan", "Ben", "Adaline", "Oliver", "Evangeline", "Emma", "Brooklyn"], "savedAt": 1796340844384}
+</script>
+
+<script>
+(function(){
+  const N = 24;
+  const KEY = 'classJobsList.v1';
+  const TOKEN_KEY = 'classJobsList.githubKey';
+  const DATA_FILE = 'jobs.json';
+  const POLL_MS = 3 * 60 * 1000;
+  const DEFAULT_JOBS = [
+    "Broom Gr","Dustpan","Desk Wipe","Pencils","Dustpan","Desk Wipe",
+    "Bookshelves","Desk Wipe","Dustpan","Desk Wipe","Broom Blk","Trash Cans",
+    "Vacuum","Desk Wipe","Bookshelves","Broom Blk","Bookshelves","Broom Red",
+    "Mop/Sub","Dustpan","Chromebooks","Line Leader/Sub","Dustpan","Water Plants"
+  ];
+
+  // Which GitHub repository this page saves to. Worked out from the site address
+  // (owner.github.io/repo/); the values below are used anywhere else.
+  const REPO = (function(){
+    const fallback = { owner:'shayneville', repo:'ClassCleaningJobsWheel', branch:'main' };
+    const h = location.hostname;
+    if(!/\.github\.io$/i.test(h)) return fallback;
+    const owner = h.split('.')[0];
+    let seg = location.pathname.split('/').filter(Boolean)[0] || '';
+    if(!seg || /\.html?$/i.test(seg)) seg = owner + '.github.io';
+    return { owner, repo: seg, branch:'main' };
+  })();
+  const API_URL = `https://api.github.com/repos/${REPO.owner}/${REPO.repo}/contents/${DATA_FILE}`;
+  const RAW_URL = `https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${DATA_FILE}`;
+
+  const $ = id => document.getElementById(id);
+  const main = $('list');
+  const cols = [$('col1'), $('col2')];
+  const statusEl = $('status');
+  const btnSave = $('btnSave');
+  const namesModal = $('namesModal');
+  const keyModal = $('keyModal');
+  const roster = $('roster');
+  const keyInput = $('keyInput');
+
+  // ---------- storage helpers ----------
+  let canStore = true;
+  try{ localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test'); }
+  catch(e){ canStore = false; }
+
+  let memoryToken = '';
+  function getToken(){
+    if(canStore){ try{ return localStorage.getItem(TOKEN_KEY) || ''; }catch(e){} }
+    return memoryToken;
+  }
+  function setToken(t){
+    memoryToken = t;
+    if(canStore){ try{ t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); }catch(e){} }
+  }
+
+  function valid(s){ return s && Array.isArray(s.jobs) && s.jobs.length === N && Array.isArray(s.names); }
+  function normalize(s){
+    return {
+      jobs: s.jobs.map(v => String(v)),
+      names: Array.from({length:N}, (_, i) => String(s.names[i] || '')),
+      savedAt: Number(s.savedAt) || 0
+    };
+  }
+  function readBaked(){
+    try{
+      const t = $('baked-state').textContent.trim();
+      return t ? JSON.parse(t) : null;
+    }catch(e){ return null; }
+  }
+  function readLocal(){
+    if(!canStore) return null;
+    try{
+      const t = localStorage.getItem(KEY);
+      return t ? JSON.parse(t) : null;
+    }catch(e){ return null; }
+  }
+  function storeLocal(){
+    if(!canStore) return;
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  // ---------- starting state: newest of this browser's copy and the file's copy ----------
+  const baked = readBaked(), local = readLocal();
+  let state;
+  if(valid(local) && (!valid(baked) || (Number(local.savedAt) || 0) >= (Number(baked.savedAt) || 0))){
+    state = normalize(local);
+    state.syncedAt = Number(local.syncedAt) || 0;
+  } else if(valid(baked)){
+    state = normalize(baked);
+    state.syncedAt = state.savedAt;
+  } else {
+    state = { jobs: DEFAULT_JOBS.slice(), names: Array(N).fill(''), savedAt: 0, syncedAt: 0 };
+  }
+  let remoteSha = null;       // GitHub's id for the current jobs.json, needed to replace it
+  let pendingRemote = null;   // a newer website version that arrived while editing
+
+  function isDirty(){ return state.savedAt > state.syncedAt; }
+  function updateDirty(){
+    const d = isDirty();
+    btnSave.classList.toggle('dirty', d);
+    btnSave.title = d ? 'Changes here are not on the website yet. Click to update every screen.'
+                      : 'Update the website so every screen shows this list';
+  }
+
+  let statusTimer = null;
+  function setStatus(msg, ms, isError){
+    statusEl.textContent = msg;
+    statusEl.classList.toggle('error', !!isError);
+    statusEl.style.opacity = '1';
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { statusEl.style.opacity = '0'; }, ms || 3500);
+  }
+
+  // Called after every change made on this screen.
+  function persist(){
+    const wasDirty = isDirty();
+    state.savedAt = Date.now();
+    storeLocal();
+    updateDirty();
+    if(!wasDirty) setStatus('Click Save to Website to update every screen', 4000);
+  }
+
+  // ---------- build list ----------
+  const rows = [];
+
+  function focusEnd(el){
+    el.focus();
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+
+  function makeCell(kind, i){
+    const cell = document.createElement('div');
+    cell.className = 'cell ' + kind;
+    cell.title = 'Click to edit';
+    const txt = document.createElement('span');
+    txt.className = 'txt';
+    txt.contentEditable = 'true';
+    txt.spellcheck = false;
+    txt.setAttribute('aria-label', (kind === 'job' ? 'Job for number ' : 'Name for number ') + (i + 1));
+    cell.appendChild(txt);
+
+    cell.addEventListener('mousedown', e => {
+      if(e.target === cell){ e.preventDefault(); focusEnd(txt); }
+    });
+
+    let before = '';
+    txt.addEventListener('focus', () => {
+      before = txt.textContent;
+      cell.classList.add('editing');
+      txt.style.fontSize = '';
+    });
+    txt.addEventListener('keydown', e => {
+      if(e.key === 'Enter'){ e.preventDefault(); txt.blur(); }
+      else if(e.key === 'Escape'){ txt.textContent = before; txt.blur(); }
+    });
+    txt.addEventListener('paste', e => {
+      e.preventDefault();
+      const t = (e.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' ');
+      document.execCommand('insertText', false, t);
+    });
+    txt.addEventListener('blur', () => {
+      cell.classList.remove('editing');
+      let v = txt.textContent.replace(/\s+/g, ' ').trim();
+      if(kind === 'job'){
+        if(!v) v = before;
+        state.jobs[i] = v;
+      } else {
+        state.names[i] = v;
+      }
+      txt.textContent = v;
+      if(v !== before) persist();
+      updateNameColumn();
+      fitAll();
+      applyPending();
+    });
+    return { cell, txt };
+  }
+
+  function build(){
+    cols.forEach(c => { c.textContent = ''; });
+    for(let i = 0; i < N; i++){
+      const row = document.createElement('div');
+      row.className = 'row c' + (i % 4);
+      const num = document.createElement('div');
+      num.className = 'num';
+      num.textContent = i + 1;
+      const name = makeCell('name', i);
+      const job = makeCell('job', i);
+      row.append(num, name.cell, job.cell);
+      cols[i < 12 ? 0 : 1].appendChild(row);
+      rows.push({ row, name: name.txt, nameCell: name.cell, job: job.txt, jobCell: job.cell });
+    }
+  }
+
+  function render(){
+    rows.forEach((r, i) => {
+      r.name.textContent = state.names[i];
+      r.job.textContent = state.jobs[i];
+    });
+    updateNameColumn();
+    fitAll();
+  }
+
+  function updateNameColumn(){
+    document.body.classList.toggle('no-names', state.names.every(n => !n));
+  }
+
+  // ---------- sizing ----------
+  function fit(txt, cell){
+    if(cell.classList.contains('editing')) return;
+    txt.style.fontSize = '';
+    if(!cell.offsetParent) return;
+    const cs = getComputedStyle(cell);
+    const avail = cell.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const need = txt.scrollWidth;
+    if(avail > 0 && need > avail){
+      const base = parseFloat(getComputedStyle(txt).fontSize);
+      txt.style.fontSize = Math.max(9, Math.floor(base * avail / need)) + 'px';
+    }
+  }
+  function fitAll(){ rows.forEach(r => { fit(r.name, r.nameCell); fit(r.job, r.jobCell); }); }
+
+  function layout(){
+    const h = rows[0].row.getBoundingClientRect().height;
+    if(h > 0) main.style.setProperty('--row-h', h + 'px');
+    fitAll();
+  }
+
+  // ---------- moving jobs ----------
+  function blurEditing(){
+    const a = document.activeElement;
+    if(a && a.isContentEditable) a.blur();
+  }
+  function move(dir){
+    blurEditing();
+    if(dir > 0) state.jobs.unshift(state.jobs.pop());   // #1 -> #2 ... #24 -> #1
+    else state.jobs.push(state.jobs.shift());           // #2 -> #1 ... #1 -> #24
+    rows.forEach((r, i) => {
+      r.job.textContent = state.jobs[i];
+      r.jobCell.classList.remove('anim-down', 'anim-up');
+      void r.jobCell.offsetWidth;
+      r.jobCell.classList.add(dir > 0 ? 'anim-down' : 'anim-up');
+    });
+    fitAll();
+    persist();
+  }
+
+  // ---------- names dialog ----------
+  function openNames(){
+    roster.value = state.names.join('\n').replace(/\n+$/, '');
+    namesModal.hidden = false;
+    roster.focus();
+  }
+  function closeNames(){ namesModal.hidden = true; applyPending(); }
+  function applyNames(){
+    const lines = roster.value.replace(/\s+$/, '').split(/\r?\n/).map(s => s.trim());
+    const extra = lines.slice(N).filter(Boolean).length;
+    state.names = Array.from({length:N}, (_, i) => lines[i] || '');
+    namesModal.hidden = true;
+    render();
+    persist();
+    if(extra) setStatus('Only the first ' + N + ' lines were used', 6000);
+    applyPending();
+  }
+
+  // ---------- GitHub ----------
+  function b64encode(str){
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for(let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64decode(b64){
+    const bin = atob(String(b64).replace(/\s/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function apiHeaders(token){
+    const h = { 'Accept':'application/vnd.github+json' };
+    if(token) h['Authorization'] = 'Bearer ' + token;
+    return h;
+  }
+
+  // Reads jobs.json from GitHub. Returns {data, sha}, {data:null} when the file
+  // doesn't exist yet, or null when it couldn't be read at all.
+  async function fetchRemote(fresh){
+    const token = getToken();
+    if(token || fresh){
+      try{
+        const r = await fetch(API_URL + '?ref=' + REPO.branch, { headers: apiHeaders(token), cache:'no-store' });
+        if(r.status === 404) return { data:null, sha:null };
+        if(r.ok){
+          const j = await r.json();
+          return { data: JSON.parse(b64decode(j.content)), sha: j.sha };
+        }
+      }catch(e){ /* fall back below */ }
+    }
+    for(const url of [RAW_URL + '?t=' + Date.now(), DATA_FILE + '?t=' + Date.now()]){
+      try{
+        const r = await fetch(url, { cache:'no-store' });
+        if(r.ok) return { data: await r.json() };
+      }catch(e){ /* try the next one */ }
+    }
+    return null;
+  }
+
+  function busy(){
+    const a = document.activeElement;
+    return (a && a.isContentEditable) || !namesModal.hidden;
+  }
+
+  function applyRemote(res){
+    if(!res) return;
+    if(res.sha !== undefined) remoteSha = res.sha;
+    const d = res.data;
+    if(!valid(d)) return;
+    const rs = Number(d.savedAt) || 0;
+    if(rs > state.savedAt){
+      if(busy()){ pendingRemote = res; return; }
+      state = normalize(d);
+      state.syncedAt = rs;
+      storeLocal();
+      render();
+    } else if(rs === state.savedAt){
+      state.syncedAt = rs;
+      storeLocal();
+    }
+    updateDirty();
+  }
+  function applyPending(){
+    if(pendingRemote && !busy()){ const p = pendingRemote; pendingRemote = null; applyRemote(p); }
+  }
+
+  let lastFresh = 0;
+  async function refresh(fresh){
+    if(fresh) lastFresh = Date.now();
+    applyRemote(await fetchRemote(fresh));
+  }
+
+  function saveErrorMessage(status){
+    if(status === 401) return 'GitHub didn’t accept your key (it may have expired). Click ⚙ to enter a new one.';
+    if(status === 403) return 'Your key isn’t allowed to change files. Make a key with Contents set to Read and write.';
+    if(status === 404) return 'Your key can’t reach the ' + REPO.repo + ' repository. Make a key that includes it.';
+    return 'GitHub had a problem (code ' + status + '). Try Save again in a minute.';
+  }
+
+  async function putFile(token, sha){
+    const body = {
+      message: 'Update class jobs',
+      content: b64encode(JSON.stringify({ jobs: state.jobs, names: state.names, savedAt: state.savedAt }, null, 2) + '\n'),
+      branch: REPO.branch
+    };
+    if(sha) body.sha = sha;
+    return fetch(API_URL, {
+      method:'PUT',
+      headers: Object.assign({ 'Content-Type':'application/json' }, apiHeaders(token)),
+      body: JSON.stringify(body)
+    });
+  }
+  async function getSha(token){
+    const r = await fetch(API_URL + '?ref=' + REPO.branch, { headers: apiHeaders(token), cache:'no-store' });
+    if(r.status === 404) return null;
+    if(!r.ok) throw { status: r.status };
+    return (await r.json()).sha;
+  }
+
+  let saving = false;
+  async function saveToWebsite(){
+    blurEditing();
+    const token = getToken();
+    if(!token){ openKey('Add your GitHub key once to save from this browser.', true); return; }
+    if(saving) return;
+    saving = true;
+    btnSave.disabled = true;
+    setStatus('Saving to the website…', 30000);
+    try{
+      if(remoteSha === null) remoteSha = await getSha(token);
+      let r = await putFile(token, remoteSha);
+      if(r.status === 409 || r.status === 422){
+        // The file changed since this page last read it; get its new id and try once more.
+        remoteSha = await getSha(token);
+        r = await putFile(token, remoteSha);
+      }
+      if(r.ok){
+        const j = await r.json();
+        remoteSha = j.content && j.content.sha ? j.content.sha : null;
+        state.syncedAt = state.savedAt;
+        storeLocal();
+        updateDirty();
+        setStatus('Saved to the website ✓ Other screens update within a few minutes.', 6000);
+      } else {
+        setStatus(saveErrorMessage(r.status), 12000, true);
+      }
+    }catch(e){
+      if(e && e.status) setStatus(saveErrorMessage(e.status), 12000, true);
+      else setStatus('Couldn’t reach GitHub. Check the internet connection and try again.', 10000, true);
+    }finally{
+      saving = false;
+      btnSave.disabled = false;
+    }
+  }
+
+  // ---------- key dialog ----------
+  let saveAfterConnect = false;
+  function showKeyMsg(text, kind){
+    const m = $('keyMsg');
+    m.textContent = text || '';
+    m.className = kind || '';
+    m.hidden = !text;
+  }
+  function refreshKeyDialog(){
+    const has = !!getToken();
+    $('keyConnected').hidden = !has;
+    $('btnForget').hidden = !has;
+    $('btnConnect').textContent = has ? 'Replace key' : 'Connect';
+    keyInput.value = '';
+  }
+  function openKey(msg, thenSave){
+    saveAfterConnect = !!thenSave;
+    refreshKeyDialog();
+    showKeyMsg(msg, '');
+    keyModal.hidden = false;
+    keyInput.focus();
+  }
+  function closeKey(){ keyModal.hidden = true; saveAfterConnect = false; keyInput.value = ''; }
+
+  async function connect(){
+    const t = keyInput.value.trim();
+    if(!t){ showKeyMsg('Paste your key in the box first.', 'err'); keyInput.focus(); return; }
+    $('btnConnect').disabled = true;
+    showKeyMsg('Checking the key…', '');
+    try{
+      const r = await fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}`, { headers: apiHeaders(t), cache:'no-store' });
+      if(r.ok){
+        setToken(t);
+        if(!canStore) setStatus('This browser won’t remember the key after a reload', 6000);
+        const then = saveAfterConnect;
+        closeKey();
+        if(then) saveToWebsite();
+        else setStatus('GitHub key saved in this browser ✓', 4000);
+      } else if(r.status === 401){
+        showKeyMsg('GitHub didn’t accept that key. Copy it again and paste the whole thing.', 'err');
+      } else if(r.status === 404){
+        showKeyMsg('That key can’t see the ' + REPO.repo + ' repository. Make a key and choose that repository under Repository access.', 'err');
+      } else {
+        showKeyMsg('GitHub had a problem (code ' + r.status + '). Try again in a minute.', 'err');
+      }
+    }catch(e){
+      showKeyMsg('Couldn’t reach GitHub. Check the internet connection and try again.', 'err');
+    }finally{
+      $('btnConnect').disabled = false;
+    }
+  }
+  function forgetKey(){
+    setToken('');
+    refreshKeyDialog();
+    showKeyMsg('Key removed from this browser.', 'ok');
+  }
+
+  // ---------- backup file ----------
+  function downloadBackup(){
+    blurEditing();
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelector('#baked-state').textContent =
+      '\n' + JSON.stringify({ jobs: state.jobs, names: state.names, savedAt: state.savedAt }).replace(/</g, '\\u003c') + '\n';
+    clone.querySelectorAll('.col').forEach(c => { c.textContent = ''; });
+    clone.querySelectorAll('.overlay').forEach(o => o.setAttribute('hidden', ''));
+    const st = clone.querySelector('#status'); st.textContent = ''; st.removeAttribute('style'); st.removeAttribute('class');
+    const sb = clone.querySelector('#btnSave'); sb.classList.remove('dirty'); sb.removeAttribute('disabled');
+    clone.querySelector('#keyInput').removeAttribute('value');
+    clone.querySelector('main').removeAttribute('style');
+    clone.querySelector('body').removeAttribute('class');
+    const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+    const blob = new Blob([html], { type:'text/html' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'index.html';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    closeKey();
+    setStatus('Downloaded index.html', 4000);
+  }
+
+  // ---------- wire up ----------
+  $('btnUp').addEventListener('click', () => move(-1));
+  $('btnDown').addEventListener('click', () => move(1));
+  $('btnNames').addEventListener('click', openNames);
+  $('btnSettings').addEventListener('click', () => openKey('', false));
+  btnSave.addEventListener('click', saveToWebsite);
+  $('btnNamesCancel').addEventListener('click', closeNames);
+  $('btnNamesApply').addEventListener('click', applyNames);
+  $('btnConnect').addEventListener('click', connect);
+  keyInput.addEventListener('keydown', e => { if(e.key === 'Enter') connect(); });
+  $('btnForget').addEventListener('click', forgetKey);
+  $('btnBackup').addEventListener('click', downloadBackup);
+  $('btnKeyClose').addEventListener('click', closeKey);
+  namesModal.addEventListener('mousedown', e => { if(e.target === namesModal) closeNames(); });
+  keyModal.addEventListener('mousedown', e => { if(e.target === keyModal) closeKey(); });
+  document.addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    if(!namesModal.hidden) closeNames();
+    if(!keyModal.hidden) closeKey();
+  });
+
+  build();
+  render();
+  updateDirty();
+  layout();
+  if('ResizeObserver' in window) new ResizeObserver(layout).observe(main);
+  else window.addEventListener('resize', layout);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+  // Load the website's latest list now, then keep checking so open screens stay current.
+  refresh(true);
+  setInterval(() => { if(!document.hidden) refresh(false); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if(!document.hidden && Date.now() - lastFresh > 60000) refresh(true);
+  });
+})();
+</script>
+</body>
+</html>

@@ -3,16 +3,16 @@
     "Vacuum",
     "Desk Wipe",
     "Bookshelves",
-    "Broom Blk",
+    "Black Broom",
     "Bookshelves",
-    "Broom Red",
+    "Red Broom",
     "Line Leader 2/Mop/Sub",
     "Dustpan",
     "Chromebooks",
     "Line Leader 1/Sub",
     "Dustpan",
     "Wipe Back Table",
-    "Broom Gr",
+    "Green Broom",
     "Dustpan",
     "Desk Wipe",
     "Pencils",
@@ -22,8 +22,8 @@
     "Desk Wipe",
     "Dustpan",
     "Desk Wipe",
-    "Broom Blk",
-    "Trash Cans"
+    "Black Broom",
+    "Trash Cans - Out, In, Clean"
   ],
   "names": [
     "Leia",
@@ -51,5 +51,5 @@
     "Emma",
     "Brooklyn"
   ],
-  "savedAt": 1796411429367
+  "savedAt": 1796411572181
 }
